@@ -18,6 +18,7 @@ import {
   BEVERAGE_CATEGORIES,
   brl,
   CREDIT_CARD_FEE,
+  DELIVERY_FEE,
   DESSERT_ITEMS,
   FINISHINGS,
   getTodayDailyPasta,
@@ -233,7 +234,7 @@ function Montar() {
     return sum;
   }, [dessertCounts]);
 
-  const deliveryFee = customer.orderType === "entrega" ? 7 : 0;
+  const deliveryFee = customer.orderType === "entrega" ? DELIVERY_FEE : 0;
   const creditCardFee = paymentMethod === "cartao_credito" ? CREDIT_CARD_FEE : 0;
   const isBuildingItem = size !== null;
   const finalTotal =
@@ -661,7 +662,7 @@ function Montar() {
       `${paymentLabel}`,
       paymentMethod === "cartao_credito" && CREDIT_CARD_FEE > 0 ? `• Taxa maquininha (Crédito): ${brl(CREDIT_CARD_FEE)}` : null,
       ``,
-      customer.orderType === "entrega" ? `*🛵 Taxa de entrega:* ${brl(7)}` : null,
+      customer.orderType === "entrega" ? `*🛵 Taxa de entrega:* ${brl(DELIVERY_FEE)}` : null,
       `*💰 TOTAL DO PEDIDO: ${brl(finalTotal)}*`,
     ].filter((line) => line !== null);
 
@@ -1593,7 +1594,7 @@ function Montar() {
                   />
                   <OptionCard
                     title="Entrega"
-                    description="Levamos até você (+ R$ 7)"
+                    description={`Levamos até você (+ ${brl(DELIVERY_FEE)})`}
                     selected={customer.orderType === "entrega"}
                     onClick={() => setCustomer({ ...customer, orderType: "entrega" })}
                   />
@@ -1869,7 +1870,7 @@ function Montar() {
                     />
                   )}
                   {customer.orderType === "entrega" && (
-                    <SummaryRow label="Taxa de Entrega" value="Fixo" extra={brl(7)} />
+                    <SummaryRow label="Taxa de Entrega" value="Fixo" extra={brl(DELIVERY_FEE)} />
                   )}
                   {customer.notes ? <SummaryRow label="Observações" value={customer.notes} /> : null}
                   <div className="flex items-center justify-between p-5">

@@ -256,6 +256,7 @@ export const DESSERT_ITEMS: DessertItem[] = [
 export type PaymentMethod = "pix" | "cartao_credito" | "cartao_debito" | "dinheiro";
 
 export const CREDIT_CARD_FEE = 2.0;
+export const DELIVERY_FEE = 8;
 
 export const PAYMENT_METHODS: {
   id: PaymentMethod;

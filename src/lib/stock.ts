@@ -94,7 +94,9 @@ let lastLocalSaveTimestamp = 0;
 // Fila serializada de salvamento para evitar race conditions no Supabase
 let isSaving = false;
 let pendingSave: string[] | null = null;
+let lastSaveError: string | null = null;
 const savingListeners = new Set<(saving: boolean) => void>();
+const errorListeners = new Set<(error: string | null) => void>();
 
 function notifySaving(status: boolean) {
   savingListeners.forEach((fn) => {
@@ -104,11 +106,28 @@ function notifySaving(status: boolean) {
   });
 }
 
+function notifySaveError(error: string | null) {
+  lastSaveError = error;
+  errorListeners.forEach((fn) => {
+    try {
+      fn(error);
+    } catch {}
+  });
+}
+
 export function onStockSavingChange(listener: (saving: boolean) => void): () => void {
   savingListeners.add(listener);
   listener(isSaving);
   return () => {
     savingListeners.delete(listener);
+  };
+}
+
+export function onStockSaveError(listener: (error: string | null) => void): () => void {
+  errorListeners.add(listener);
+  listener(lastSaveError);
+  return () => {
+    errorListeners.delete(listener);
   };
 }
 
@@ -182,6 +201,7 @@ export async function saveUnavailableIngredients(unavailable: string[]): Promise
       pendingSave = null;
 
       // Upsert no banco Supabase
+      let saveErrMsg: string | null = null;
       const { error } = await (supabase as any).from("stock_settings").upsert(
         {
           id: "unavailable_ingredients",
@@ -195,7 +215,7 @@ export async function saveUnavailableIngredients(unavailable: string[]): Promise
         console.error("Erro ao persistir estoque no Supabase:", error);
         // Retry único rápido
         await new Promise((r) => setTimeout(r, 500));
-        await (supabase as any).from("stock_settings").upsert(
+        const { error: retryError } = await (supabase as any).from("stock_settings").upsert(
           {
             id: "unavailable_ingredients",
             unavailable_items: dataToSave,
@@ -203,21 +223,33 @@ export async function saveUnavailableIngredients(unavailable: string[]): Promise
           },
           { onConflict: "id" },
         );
+        if (retryError) {
+          console.error("Erro definitivo ao persistir estoque no Supabase:", retryError);
+          saveErrMsg = retryError.message || "Falha ao salvar no banco de dados.";
+        }
       }
 
+      notifySaveError(saveErrMsg);
+
       // Notifica canais de broadcast para outros clientes conectados
-      try {
-        const channel = supabase.channel("stock-events");
-        channel.subscribe((status) => {
-          if (status === "SUBSCRIBED") {
-            void channel.send({
-              type: "broadcast",
-              event: "stock_update",
-              payload: { unavailable: dataToSave },
-            });
-          }
-        });
-      } catch {}
+      if (!saveErrMsg) {
+        try {
+          const channel = supabase.channel(`stock-events-${Date.now()}`);
+          channel.subscribe((status) => {
+            if (status === "SUBSCRIBED") {
+              void channel
+                .send({
+                  type: "broadcast",
+                  event: "stock_update",
+                  payload: { unavailable: dataToSave },
+                })
+                .finally(() => {
+                  setTimeout(() => void supabase.removeChannel(channel), 500);
+                });
+            }
+          });
+        } catch {}
+      }
 
       // Se durante o upsert o usuário fez outro clique, processa a lista mais recente
       if (pendingSave !== null) {

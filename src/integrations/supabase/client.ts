@@ -27,15 +27,33 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 }
 
 
+const DEFAULT_SUPABASE_URL = 'https://cmjtkmpfexorgyyypvbt.supabase.co';
+const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_WAXB7ZL2U5GNTRCQYrqrSA_XTCqNXBm';
+const KNOWN_PROJECT_KEYS: Record<string, string> = {
+  'https://cmjtkmpfexorgyyypvbt.supabase.co': 'sb_publishable_WAXB7ZL2U5GNTRCQYrqrSA_XTCqNXBm',
+  'https://jirjczqkuuvlpgrmanbg.supabase.co': 'sb_publishable_g7LEq5qv1OWci6_W-RnzUg_M8E1G1fY',
+};
+
 function createSupabaseClient() {
-  const SUPABASE_URL =
+  const envUrl =
     import.meta.env['VITE_SUPABASE_URL'] ||
-    process.env['SUPABASE_URL'] ||
-    'https://cmjtkmpfexorgyyypvbt.supabase.co';
-  const SUPABASE_PUBLISHABLE_KEY =
+    (typeof process !== 'undefined' ? process.env['SUPABASE_URL'] : undefined);
+  const envKey =
     import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] ||
-    process.env['SUPABASE_PUBLISHABLE_KEY'] ||
-    'sb_publishable_WAXB7ZL2U5GNTRCQYrqrSA_XTCqNXBm';
+    (typeof process !== 'undefined' ? process.env['SUPABASE_PUBLISHABLE_KEY'] : undefined);
+
+  const SUPABASE_URL = (envUrl || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
+  const expectedKeyForUrl = KNOWN_PROJECT_KEYS[SUPABASE_URL];
+  const isMismatchedKnownKey = Boolean(
+    expectedKeyForUrl &&
+      envKey &&
+      Object.values(KNOWN_PROJECT_KEYS).includes(envKey) &&
+      envKey !== expectedKeyForUrl,
+  );
+
+  const SUPABASE_PUBLISHABLE_KEY = isMismatchedKnownKey
+    ? expectedKeyForUrl!
+    : envKey || expectedKeyForUrl || DEFAULT_SUPABASE_PUBLISHABLE_KEY;
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     global: {

@@ -26,6 +26,7 @@ import {
   fetchUnavailableIngredients,
   getStoredUnavailableIngredients,
   isItemUnavailable,
+  onStockSaveError,
   onStockSavingChange,
   removeItemFromUnavailable,
   saveUnavailableIngredients,
@@ -261,6 +262,7 @@ function Dashboard({ onLogout }: { onLogout?: () => void }) {
     getStoredUnavailableIngredients,
   );
   const [savingStock, setSavingStock] = useState(false);
+  const [stockError, setStockError] = useState<string | null>(null);
 
   // Carrega e sincroniza estoque em tempo real
   useEffect(() => {
@@ -269,12 +271,19 @@ function Dashboard({ onLogout }: { onLogout?: () => void }) {
     });
 
     const unsubSaving = onStockSavingChange(setSavingStock);
+    const unsubError = onStockSaveError((err) => {
+      setStockError(err);
+      if (err) {
+        toast.error("Erro ao salvar estoque no servidor", { description: err });
+      }
+    });
     const unsubRealtime = subscribeToStockRealtime("stock-realtime-admin", (list) => {
       setUnavailableIngredients(list);
     });
 
     return () => {
       unsubSaving();
+      unsubError();
       unsubRealtime();
     };
   }, []);
@@ -484,6 +493,7 @@ function Dashboard({ onLogout }: { onLogout?: () => void }) {
             unavailable={unavailableIngredients}
             onToggle={toggleIngredientAvailability}
             isSaving={savingStock}
+            saveError={stockError}
           />
         ) : (
           <OrdersView
@@ -503,10 +513,12 @@ function StockManager({
   unavailable,
   onToggle,
   isSaving,
+  saveError,
 }: {
   unavailable: string[];
   onToggle: (canonicalId: string, aliases: (string | undefined)[], setUnavailable: boolean) => void;
   isSaving?: boolean;
+  saveError?: string | null;
 }) {
   const [filter, setFilter] = useState("");
 
@@ -616,6 +628,13 @@ function StockManager({
             {isSaving ? (
               <span className="flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-400">
                 <Loader2 className="size-3 animate-spin" /> Salvando...
+              </span>
+            ) : saveError ? (
+              <span
+                title={saveError}
+                className="flex items-center gap-1.5 rounded-full border border-red-500/40 bg-red-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-red-400"
+              >
+                <span className="size-1.5 rounded-full bg-red-400" /> Erro ao salvar
               </span>
             ) : (
               <span className="flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">

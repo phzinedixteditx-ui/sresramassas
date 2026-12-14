@@ -6,7 +6,7 @@ import { Logo } from "@/components/brand/Logo";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
-import { brl, PASTAS, SAUCES, SIZES } from "@/lib/menu";
+import { brl, LASAGNA_ITEMS, LASAGNA_PRICE, LASAGNA_WEIGHT_INFO, PASTAS, SAUCES, SIZES } from "@/lib/menu";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -67,7 +67,7 @@ function Index() {
                   <Link to="/cardapio">Ver cardápio</Link>
                 </Button>
               </div>
-              <div className="mt-10 flex gap-8">
+              <div className="mt-10 grid grid-cols-2 gap-6 sm:flex sm:flex-wrap sm:gap-8">
                 {SIZES.map((size) => (
                   <div key={size.id}>
                     <p className="text-xs tracking-widest text-muted-foreground uppercase">
@@ -77,6 +77,13 @@ function Index() {
                     <p className="text-xs text-muted-foreground">até {size.limit} adicionais</p>
                   </div>
                 ))}
+                <div>
+                  <p className="text-xs tracking-widest text-gold uppercase">
+                    Lasanha 800g 🔥
+                  </p>
+                  <p className="font-display text-2xl font-bold text-gold">{brl(LASAGNA_PRICE)}</p>
+                  <p className="text-xs text-muted-foreground">serve até 2 pessoas</p>
+                </div>
               </div>
             </div>
 
@@ -111,6 +118,46 @@ function Index() {
                 <p className="mt-1 text-sm text-muted-foreground">{step.text}</p>
               </div>
             ))}
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-6 pb-14">
+          <div className="rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/15 via-gold/5 to-background p-8 md:p-10 shadow-xl">
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div>
+                <span className="inline-block rounded-full bg-gradient-to-r from-red-600 to-amber-500 px-3 py-1 text-xs font-black uppercase text-white shadow">
+                  🔥 NOVIDADE! AGORA TEMOS LASANHA
+                </span>
+                <h2 className="mt-3 font-display text-3xl font-bold text-foreground">
+                  Três sabores <span className="text-gradient-gold">irresistíveis</span>
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Porção única de <strong className="text-foreground">{LASAGNA_WEIGHT_INFO}</strong> — preparadas com muito carinho!
+                </p>
+              </div>
+              <div className="rounded-2xl border border-gold/40 bg-background/80 px-5 py-3 text-left md:text-right shrink-0">
+                <p className="text-[11px] font-bold text-gold uppercase tracking-wider">Valor único (800g)</p>
+                <p className="font-display text-3xl font-bold text-gold">{brl(LASAGNA_PRICE)}</p>
+              </div>
+            </div>
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              {LASAGNA_ITEMS.map((item) => (
+                <div key={item.id} className="rounded-2xl border border-border bg-secondary/40 p-5">
+                  <h3 className="font-display text-lg font-bold text-foreground">{item.name}</h3>
+                  <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
+                  <p className="mt-3 text-xs font-bold text-gold">{item.weightInfo}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6">
+              <Button asChild variant="gold" size="lg">
+                <Link to="/montar">
+                  <ShoppingBag /> PEDIR LASANHA AGORA
+                </Link>
+              </Button>
+            </div>
           </div>
         </section>
 

@@ -23,6 +23,9 @@ import {
   FINISHINGS,
   getTodayDailyPasta,
   INGREDIENTS,
+  LASAGNA_ITEMS,
+  LASAGNA_PRICE,
+  LASAGNA_WEIGHT_INFO,
   MIXED_SAUCE_PRICE,
   PASTAS,
   PAYMENT_METHODS,
@@ -121,7 +124,8 @@ function Montar() {
   const [finishing, setFinishing] = useState<string[]>([]);
   const [massaLabel, setMassaLabel] = useState("");
 
-  // Estado de Bebidas e Doces selecionados (item_id -> quantidade)
+  // Estado de Lasanhas, Bebidas e Doces selecionados (item_id -> quantidade)
+  const [lasagnaCounts, setLasagnaCounts] = useState<{ [key: string]: number }>({});
   const [beverageCounts, setBeverageCounts] = useState<{ [key: string]: number }>({});
   const [dessertCounts, setDessertCounts] = useState<{ [key: string]: number }>({});
 
@@ -234,18 +238,40 @@ function Montar() {
     return sum;
   }, [dessertCounts]);
 
+  // Calcula quantidade e total de lasanhas
+  const lasagnaTotalCount = useMemo(
+    () => Object.values(lasagnaCounts).reduce((acc, qty) => acc + qty, 0),
+    [lasagnaCounts],
+  );
+
+  const lasagnasTotal = useMemo(() => {
+    let sum = 0;
+    for (const item of LASAGNA_ITEMS) {
+      const count = lasagnaCounts[item.id] || 0;
+      if (count > 0) sum += item.price * count;
+    }
+    return sum;
+  }, [lasagnaCounts]);
+
   const deliveryFee = customer.orderType === "entrega" ? DELIVERY_FEE : 0;
   const creditCardFee = paymentMethod === "cartao_credito" ? CREDIT_CARD_FEE : 0;
   const isBuildingItem = size !== null;
   const finalTotal =
-    cartTotal + (isBuildingItem ? currentTotal : 0) + beveragesTotal + dessertsTotal + deliveryFee + creditCardFee;
+    cartTotal +
+    (isBuildingItem ? currentTotal : 0) +
+    lasagnasTotal +
+    beveragesTotal +
+    dessertsTotal +
+    deliveryFee +
+    creditCardFee;
 
   const canAdvance = useMemo(() => {
     switch (step) {
       case 0:
         return (
-          !!size &&
-          !isItemUnavailable([size, SIZES.find((s) => s.id === size)?.label], unavailableIngredients)
+          (!!size &&
+            !isItemUnavailable([size, SIZES.find((s) => s.id === size)?.label], unavailableIngredients)) ||
+          (!size && (lasagnaTotalCount > 0 || cartItems.length > 0))
         );
       case 1:
         return !!pasta && !isItemUnavailable(pasta, unavailableIngredients);
@@ -281,7 +307,7 @@ function Montar() {
       default:
         return true;
     }
-  }, [step, size, pasta, sauceMode, sauces, ingredients, saute, massaLabel, customer, paymentMethod, unavailableIngredients]);
+  }, [step, size, pasta, sauceMode, sauces, ingredients, saute, massaLabel, customer, paymentMethod, unavailableIngredients, lasagnaTotalCount, cartItems.length]);
 
   function toggleIngredient(id: string) {
     if (isItemUnavailable([id, id === "Azeitona comum" ? "Azeitona preta" : undefined], unavailableIngredients)) {
@@ -342,6 +368,27 @@ function Montar() {
     });
   }
 
+  function updateLasagnaCount(itemId: string, delta: number) {
+    const found = LASAGNA_ITEMS.find((l) => l.id === itemId);
+    const aliases = found ? [found.id, found.name] : [itemId];
+    if (delta > 0 && isItemUnavailable(aliases, unavailableIngredients)) {
+      toast.error("⚠️ Lasanha esgotada", {
+        description: "Este sabor de lasanha está temporariamente indisponível.",
+      });
+      return;
+    }
+    setLasagnaCounts((prev) => {
+      const current = prev[itemId] || 0;
+      const nextVal = Math.max(0, current + delta);
+      if (nextVal === 0) {
+        const copy = { ...prev };
+        delete copy[itemId];
+        return copy;
+      }
+      return { ...prev, [itemId]: nextVal };
+    });
+  }
+
   function updateDessertCount(key: string, delta: number) {
     if (delta > 0 && isItemUnavailable(key, unavailableIngredients)) {
       toast.error("⚠️ Doce esgotado", {
@@ -365,11 +412,10 @@ function Montar() {
     if (!canAdvance) {
       if (
         step === 0 &&
-        (!size ||
-          isItemUnavailable([size, SIZES.find((s) => s.id === size)?.label], unavailableIngredients))
+        !canAdvance
       ) {
-        toast.error("Escolha o tamanho", {
-          description: "Selecione um tamanho de massa disponível para continuar.",
+        toast.error("Escolha o tamanho ou uma lasanha", {
+          description: "Selecione um tamanho de massa disponível ou adicione uma lasanha para continuar.",
         });
         return;
       }
@@ -432,6 +478,10 @@ function Montar() {
       toast.error("Preencha os campos obrigatórios para continuar");
       return;
     }
+    if (step === 0 && !size && (lasagnaTotalCount > 0 || cartItems.length > 0)) {
+      setStep(7);
+      return;
+    }
     setStep((s) => Math.min(s + 1, STEP_LABELS.length - 1));
   }
 
@@ -483,8 +533,37 @@ function Montar() {
     const isSauceValid =
       sauceMode === "Misturado" ? sauces.length === 2 : !!sauceMode && sauces.length === 1;
     const hasCurrentItem = size && pasta && isSauceValid && saute && massaLabel.trim();
-    if (cartItems.length === 0 && !hasCurrentItem) {
-      toast.error("Nenhuma massa configurada");
+
+    // Prepara lista de lasanhas selecionadas
+    const lasagnaList: {
+      id: string;
+      name: string;
+      desc: string;
+      sauce: string;
+      ingredients: string[];
+      price: number;
+      weightInfo: string;
+      count: number;
+      total: number;
+    }[] = [];
+    for (const item of LASAGNA_ITEMS) {
+      const count = lasagnaCounts[item.id] || 0;
+      if (count > 0) {
+        lasagnaList.push({
+          ...item,
+          count,
+          total: item.price * count,
+        });
+      }
+    }
+
+    if (size !== null && !hasCurrentItem) {
+      toast.error("Termine de montar a massa atual ou remova-a na etapa Tamanho.");
+      return;
+    }
+
+    if (cartItems.length === 0 && !hasCurrentItem && lasagnaList.length === 0) {
+      toast.error("Nenhuma massa ou lasanha configurada");
       return;
     }
 
@@ -606,28 +685,115 @@ function Montar() {
       }
     }
 
+    // Envia cada lasanha para a tabela do Supabase
+    let isFirstLasagnaRow = allItems.length === 0;
+    for (const lItem of lasagnaList) {
+      for (let q = 0; q < lItem.count; q++) {
+        const lasagnaNotesParts: string[] = [];
+        lasagnaNotesParts.push(`[Para: ${customer.name.trim()}]`);
+        lasagnaNotesParts.push(`[Lasanha ${lItem.weightInfo}]`);
+        if (paymentMethod) {
+          const isCreditWithFee = paymentMethod === "cartao_credito" && CREDIT_CARD_FEE > 0;
+          lasagnaNotesParts.push(
+            `[Pagamento: ${paymentLabel}${isCreditWithFee ? ` (+ ${brl(CREDIT_CARD_FEE)} taxa da maquininha)` : ""}]`,
+          );
+        }
+        if (isFirstLasagnaRow) {
+          if (beverageList.length > 0) {
+            lasagnaNotesParts.push(
+              `[Bebidas: ${beverageList.map((b) => `${b.count}x ${b.name}`).join(", ")}]`,
+            );
+          }
+          if (dessertList.length > 0) {
+            lasagnaNotesParts.push(
+              `[Doces: ${dessertList.map((d) => `${d.count}x ${d.name}`).join(", ")}]`,
+            );
+          }
+        }
+        if (customer.notes) lasagnaNotesParts.push(customer.notes);
+        isFirstLasagnaRow = false;
+
+        try {
+          const insertPayload = {
+            customer_name: customer.name.trim(),
+            phone: customer.phone.trim(),
+            order_type: customer.orderType,
+            address: customer.address.trim() || null,
+            number: customer.number.trim() || null,
+            complement: customer.complement.trim() || null,
+            neighborhood: customer.neighborhood.trim() || null,
+            reference: customer.reference.trim() || null,
+            size: "800g",
+            base_price: lItem.price,
+            pasta_type: lItem.name,
+            sauce: lItem.sauce,
+            ingredients: lItem.ingredients,
+            shrimp: false,
+            shrimp_price: 0,
+            saute_type: "Forno",
+            finishing: [] as string[],
+            notes: lasagnaNotesParts.join(" "),
+            total: lItem.price,
+          };
+
+          const res1 = await supabase
+            .from("orders")
+            .insert(insertPayload)
+            .select("order_number")
+            .maybeSingle();
+
+          if (res1.error) {
+            // Fallback caso o banco possua restrição no campo size
+            const res2 = await supabase
+              .from("orders")
+              .insert({ ...insertPayload, size: "Grande" })
+              .select("order_number")
+              .maybeSingle();
+            if (!res2.error && res2.data?.order_number) {
+              orderNumbers.push(res2.data.order_number);
+            }
+          } else if (res1.data?.order_number) {
+            orderNumbers.push(res1.data.order_number);
+          }
+        } catch (err) {
+          console.error("Erro ao criar pedido de lasanha no Supabase:", err);
+        }
+      }
+    }
+
     setSubmitting(false);
 
     // Formatação elegante da mensagem do WhatsApp conforme solicitado
-    const massasText = allItems
-      .map((item, idx) => {
-        const extraCount = item.extraIngredientsFee ? Math.round(item.extraIngredientsFee / 1.0) : 0;
-        return [
-          `*Massa ${idx + 1} — ${item.massaLabel}*${item.isDailyPasta ? " (Massa do Dia 🍝)" : ""}`,
-          `• Tamanho: ${sizeInfo(item.size)?.label}`,
-          `• Massa: ${item.pasta}`,
-          `• Molhos: ${item.sauces.join(", ")}`,
-          `• Adicionais: ${item.ingredients.length ? item.ingredients.join(", ") : "Nenhum"}`,
-          extraCount > 0 ? `• Ingredientes Extras: ${extraCount} (+ ${brl(item.extraIngredientsFee!)})` : null,
-          item.shrimp ? `• Camarão: Sim (+ ${brl(SHRIMP_PRICE)})` : null,
-          `• Refogado: ${item.saute}`,
-          `• Finalização: ${item.finishing.length ? item.finishing.join(", ") : "Nenhuma"}`,
-          `• Valor: ${brl(item.total)}`,
-        ]
-          .filter(Boolean)
-          .join("\n");
-      })
-      .join("\n\n");
+    const massasText =
+      allItems.length > 0
+        ? allItems
+            .map((item, idx) => {
+              const extraCount = item.extraIngredientsFee ? Math.round(item.extraIngredientsFee / 1.0) : 0;
+              return [
+                `*Massa ${idx + 1} — ${item.massaLabel}*${item.isDailyPasta ? " (Massa do Dia 🍝)" : ""}`,
+                `• Tamanho: ${sizeInfo(item.size)?.label}`,
+                `• Massa: ${item.pasta}`,
+                `• Molhos: ${item.sauces.join(", ")}`,
+                `• Adicionais: ${item.ingredients.length ? item.ingredients.join(", ") : "Nenhum"}`,
+                extraCount > 0 ? `• Ingredientes Extras: ${extraCount} (+ ${brl(item.extraIngredientsFee!)})` : null,
+                item.shrimp ? `• Camarão: Sim (+ ${brl(SHRIMP_PRICE)})` : null,
+                `• Refogado: ${item.saute}`,
+                `• Finalização: ${item.finishing.length ? item.finishing.join(", ") : "Nenhuma"}`,
+                `• Valor: ${brl(item.total)}`,
+              ]
+                .filter(Boolean)
+                .join("\n");
+            })
+            .join("\n\n")
+        : null;
+
+    const lasagnasText =
+      lasagnaList.length > 0
+        ? `*🧀 LASANHAS (${LASAGNA_WEIGHT_INFO})*\n` +
+          lasagnaList
+            .map((l) => `• ${l.count}x ${l.name} — ${brl(l.total)}\n  _${l.desc}_`)
+            .join("\n")
+        : null;
 
     const beveragesText =
       beverageList.length > 0
@@ -653,8 +819,8 @@ function Montar() {
           : "*Comer no local*",
       customer.phone ? `*Telefone:* ${customer.phone}` : null,
       customer.notes ? `*Obs. Gerais:* ${customer.notes}` : null,
-      ``,
-      massasText,
+      massasText ? `\n${massasText}` : null,
+      lasagnasText ? `\n${lasagnasText}` : null,
       beveragesText ? `\n${beveragesText}` : null,
       dessertsText ? `\n${dessertsText}` : null,
       ``,
@@ -786,7 +952,17 @@ function Montar() {
           </div>
         ) : null}
 
-        <StepProgress steps={STEP_LABELS} current={step} onSelect={setStep} />
+        <StepProgress
+          steps={STEP_LABELS}
+          current={step}
+          onSelect={(idx) => {
+            if (!size && (lasagnaTotalCount > 0 || cartItems.length > 0) && idx >= 1 && idx <= 6) {
+              setStep(0);
+              return;
+            }
+            setStep(idx);
+          }}
+        />
 
         <div key={step} className="animate-rise mt-8">
           {/* ETAPA 0: TAMANHO */}
@@ -840,6 +1016,129 @@ function Montar() {
                     </div>
                   );
                 })}
+              </div>
+
+              {size !== null && lasagnaTotalCount > 0 ? (
+                <div className="mt-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSize(null);
+                      setIsDailyPasta(false);
+                    }}
+                    className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-gold hover:underline"
+                  >
+                    Remover massa personalizada (pedir só Lasanha)
+                  </button>
+                </div>
+              ) : null}
+
+              {/* NOVIDADE: LASANHAS 800G */}
+              <div className="mt-8 rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/12 via-gold/5 to-background p-4 sm:p-5">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <span className="inline-block rounded-full bg-gradient-to-r from-red-600 to-amber-500 px-2.5 py-0.5 text-[10px] font-black uppercase text-white shadow">
+                      🔥 NOVIDADE! AGORA TEMOS LASANHA
+                    </span>
+                    <h2 className="mt-1.5 font-display text-lg font-bold text-foreground sm:text-xl">
+                      🧀 Lasanhas Artesanais — {LASAGNA_WEIGHT_INFO}
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Você pode pedir só lasanha ou adicionar junto com sua massa!
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-gold/40 bg-background/80 px-3.5 py-2 text-left sm:text-right shrink-0">
+                    <p className="text-[10px] font-bold text-gold uppercase tracking-wider">Valor único</p>
+                    <p className="font-display text-lg font-bold text-gold">{brl(LASAGNA_PRICE)}</p>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  {LASAGNA_ITEMS.map((item) => {
+                    const count = lasagnaCounts[item.id] || 0;
+                    const isUnavailable = isItemUnavailable([item.id, item.name], unavailableIngredients);
+                    return (
+                      <div
+                        key={item.id}
+                        className={`flex flex-col justify-between rounded-xl border p-3.5 transition-colors ${
+                          isUnavailable
+                            ? "border-red-500/30 bg-red-950/20 opacity-60"
+                            : count > 0
+                              ? "border-gold/70 bg-gold/10"
+                              : "border-border/70 bg-secondary/40"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <p
+                              className={`font-display text-sm font-bold ${
+                                isUnavailable ? "line-through text-muted-foreground" : "text-foreground"
+                              }`}
+                            >
+                              {item.name}
+                            </p>
+                            {isUnavailable ? (
+                              <span className="rounded-full bg-red-600/90 px-2 py-0.5 text-[9px] font-bold text-white shadow shrink-0">
+                                Esgotado
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="mt-1.5 text-[11px] text-muted-foreground leading-relaxed">
+                            {item.desc}
+                          </p>
+                        </div>
+
+                        <div className="mt-3 pt-2.5 border-t border-border/40 flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-bold text-gold">{brl(item.price)}</p>
+                            <p className="text-[10px] text-muted-foreground">800g • até 2 pessoas</p>
+                          </div>
+                          {!isUnavailable ? (
+                            <div className="flex items-center gap-2">
+                              {count > 0 ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => updateLasagnaCount(item.id, -1)}
+                                    className="flex size-7 items-center justify-center rounded-lg bg-secondary text-foreground hover:bg-gold/20"
+                                  >
+                                    <Minus className="size-3.5" />
+                                  </button>
+                                  <span className="w-5 text-center font-display text-sm font-bold text-gold">
+                                    {count}
+                                  </span>
+                                </>
+                              ) : null}
+                              <button
+                                type="button"
+                                onClick={() => updateLasagnaCount(item.id, 1)}
+                                className="flex size-7 items-center justify-center rounded-lg bg-gold text-background font-bold hover:bg-gold/90 transition-transform active:scale-95"
+                              >
+                                <Plus className="size-3.5" />
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {lasagnaTotalCount > 0 && !size ? (
+                  <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-gold/40 bg-gold/10 px-4 py-3">
+                    <p className="text-xs font-semibold text-foreground">
+                      ✅ {lasagnaTotalCount} {lasagnaTotalCount === 1 ? "lasanha selecionada" : "lasanhas selecionadas"} ({brl(lasagnasTotal)})
+                    </p>
+                    <Button
+                      type="button"
+                      variant="gold"
+                      size="sm"
+                      onClick={() => setStep(7)}
+                    >
+                      Ir para Bebidas e Dados <ArrowRight className="size-3.5" />
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             </StepShell>
           ) : null}
@@ -1766,9 +2065,52 @@ function Montar() {
                   </div>
                 )}
 
-                <Button variant="outline" className="w-full mt-4" onClick={addToCartAndAddAnother}>
-                  <Plus className="mr-2" /> ADICIONAR OUTRA MASSA AO PEDIDO
-                </Button>
+                {isBuildingItem ? (
+                  <Button variant="outline" className="w-full mt-4" onClick={addToCartAndAddAnother}>
+                    <Plus className="mr-2" /> ADICIONAR OUTRA MASSA AO PEDIDO
+                  </Button>
+                ) : (
+                  <Button variant="outline" className="w-full mt-4" onClick={() => setStep(0)}>
+                    <Plus className="mr-2" /> MONTAR TAMBÉM UMA MASSA PERSONALIZADA
+                  </Button>
+                )}
+
+                {/* Resumo de Lasanhas */}
+                {lasagnasTotal > 0 && (
+                  <div className="panel divide-y divide-border/70 border-gold/40">
+                    <div className="p-4">
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-xs font-bold tracking-wider text-gold uppercase">
+                          🧀 Lasanhas Selecionadas ({LASAGNA_WEIGHT_INFO})
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setStep(0)}
+                          className="text-[11px] font-semibold text-gold underline-offset-4 hover:underline"
+                        >
+                          Alterar
+                        </button>
+                      </div>
+                      <div className="space-y-1.5 text-sm">
+                        {LASAGNA_ITEMS.map((item) => {
+                          const count = lasagnaCounts[item.id] || 0;
+                          if (count === 0) return null;
+                          return (
+                            <div key={item.id} className="flex justify-between gap-4">
+                              <div>
+                                <p className="font-medium">
+                                  {count}x {item.name}
+                                </p>
+                                <p className="text-[11px] text-muted-foreground">{item.desc}</p>
+                              </div>
+                              <span className="font-semibold shrink-0">{brl(item.price * count)}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Resumo de Bebidas e Doces */}
                 {(beveragesTotal > 0 || dessertsTotal > 0) && (
@@ -1891,7 +2233,7 @@ function Montar() {
                     variant="gold"
                     size="xl"
                     className="flex-1"
-                    disabled={submitting || (cartItems.length === 0 && !isBuildingItem)}
+                    disabled={submitting || (cartItems.length === 0 && !isBuildingItem && lasagnaTotalCount === 0)}
                     onClick={submitOrder}
                   >
                     {submitting ? <Loader2 className="animate-spin" /> : <MessageCircle />}
@@ -1924,7 +2266,13 @@ function Montar() {
           <Button
             variant="ghost"
             size="lg"
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
+            onClick={() => {
+              if (step === 7 && !size && (lasagnaTotalCount > 0 || cartItems.length > 0)) {
+                setStep(0);
+                return;
+              }
+              setStep((s) => Math.max(0, s - 1));
+            }}
             disabled={step === 0}
           >
             <ArrowLeft />

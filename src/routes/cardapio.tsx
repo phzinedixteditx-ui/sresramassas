@@ -12,6 +12,9 @@ import {
   DESSERT_ITEMS,
   FINISHINGS,
   INGREDIENTS,
+  LASAGNA_ITEMS,
+  LASAGNA_PRICE,
+  LASAGNA_WEIGHT_INFO,
   MIXED_SAUCE_PRICE,
   PASTAS,
   SAUCES,
@@ -96,6 +99,70 @@ function Cardapio() {
             Tudo que entra na <span className="text-gradient-gold">sua massa</span>
           </h1>
         </header>
+
+        {/* SEÇÃO NOVIDADE: LASANHAS */}
+        <section className="animate-rise rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/15 via-gold/5 to-background p-6 md:p-8 shadow-xl">
+          <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+            <div>
+              <span className="inline-block rounded-full bg-gradient-to-r from-red-600 to-amber-500 px-3 py-1 text-xs font-black uppercase text-white shadow">
+                🔥 NOVIDADE — AGORA TEMOS LASANHA!
+              </span>
+              <h2 className="mt-2 font-display text-2xl font-bold text-foreground md:text-3xl">
+                🧀 LASANHAS ARTESANAIS
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                Três sabores irresistíveis, preparados com muito carinho! Tamanho único:{" "}
+                <strong className="text-foreground">{LASAGNA_WEIGHT_INFO}</strong>.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-gold/40 bg-background/80 px-4 py-3 text-right shrink-0">
+              <p className="text-[11px] font-bold text-gold uppercase tracking-wider">
+                Porção 800g (até 2 pessoas)
+              </p>
+              <p className="font-display text-2xl font-bold text-gold">{brl(LASAGNA_PRICE)}</p>
+            </div>
+          </div>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            {LASAGNA_ITEMS.map((item) => {
+              const isUnavailable = isItemUnavailable([item.id, item.name], unavailableIngredients);
+              return (
+                <div
+                  key={item.id}
+                  className={`relative flex flex-col justify-between rounded-2xl border p-5 transition-all ${
+                    isUnavailable
+                      ? "border-red-500/30 bg-red-950/20 opacity-70"
+                      : "border-gold/40 bg-secondary/40"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3
+                        className={`font-display text-lg font-bold ${
+                          isUnavailable ? "line-through text-muted-foreground" : "text-foreground"
+                        }`}
+                      >
+                        {item.name}
+                      </h3>
+                      {isUnavailable ? (
+                        <span className="rounded bg-red-600/80 px-1.5 py-0.5 text-[9px] font-bold text-white uppercase shrink-0">
+                          Esgotado
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-border/40 flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground font-medium">{item.weightInfo}</span>
+                    <span className="font-display text-base font-bold text-gold">
+                      {brl(item.price)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
 
         {/* SEÇÃO NOVIDADE: MASSA DO DIA */}
         <section className="animate-rise rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/15 via-gold/5 to-background p-6 md:p-8 shadow-xl">

@@ -142,11 +142,12 @@ export function OrderCard({
       <div className="mt-3 space-y-3.5 border-t border-border/70 pt-3">
         {orders.map((order, idx) => {
           const person = getMassaLabel(order);
+          const isLasagna = order.pasta_type.toLowerCase().includes("lasanha");
           return (
             <div key={order.id} className="space-y-1.5 text-xs rounded-xl bg-secondary/30 p-2.5 border border-border/50">
               <div className="flex items-center justify-between border-b border-border/50 pb-1.5">
                 <p className="font-display text-xs font-bold tracking-wide text-gold uppercase">
-                  Massa {idx + 1} {person ? `— ${person}` : ""}
+                  {isLasagna ? `Lasanha ${idx + 1}` : `Massa ${idx + 1}`} {person ? `— ${person}` : ""}
                 </p>
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase">
                   {order.size}
@@ -156,7 +157,7 @@ export function OrderCard({
                 {order.pasta_type}
               </p>
               <Line label="Molho(s)" value={order.sauce} />
-              <Line label="Refogado" value={order.saute_type} />
+              {!isLasagna ? <Line label="Refogado" value={order.saute_type} /> : null}
               {order.ingredients.length ? (
                 <div>
                   <p className="text-[10px] tracking-[0.15em] text-muted-foreground uppercase">Ingredientes</p>

@@ -15,6 +15,7 @@ import {
   DESSERT_ITEMS,
   FINISHINGS,
   INGREDIENTS,
+  LASAGNA_ITEMS,
   PASTAS,
   SAUCES,
   SAUTES,
@@ -581,6 +582,15 @@ function StockManager({
     title: string;
     items: { id: string; name?: string; aliases?: string[]; emoji?: string; image?: string }[];
   }[] = [
+    {
+      title: "Lasanhas (800g)",
+      items: LASAGNA_ITEMS.map((l) => ({
+        id: l.id,
+        name: l.name,
+        emoji: "🧀",
+        aliases: [l.id, l.name],
+      })),
+    },
     { title: "Bebidas", items: beverageStockItems },
     { title: "Doces & Sobremesas", items: dessertStockItems },
     {

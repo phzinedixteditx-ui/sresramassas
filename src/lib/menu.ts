@@ -377,6 +377,50 @@ export function getTodayDailyPasta(): DailyPasta | null {
   return DAILY_PASTAS.find((dp) => dp.dayOfWeek === day) ?? null;
 }
 
+// --- LASANHAS ---
+export const LASAGNA_PRICE = 34.99;
+export const LASAGNA_WEIGHT_INFO = "800g (serve até 2 pessoas)";
+
+export type LasagnaItem = {
+  id: string;
+  name: string;
+  price: number;
+  weightInfo: string;
+  desc: string;
+  sauce: string;
+  ingredients: string[];
+};
+
+export const LASAGNA_ITEMS: LasagnaItem[] = [
+  {
+    id: "lasanha_tradicional",
+    name: "Lasanha Tradicional",
+    price: LASAGNA_PRICE,
+    weightInfo: LASAGNA_WEIGHT_INFO,
+    desc: "Molho bolonhesa, presunto, mussarela, parmesão e orégano.",
+    sauce: "Bolonhesa",
+    ingredients: ["Presunto", "Mussarela", "Parmesão", "Orégano"],
+  },
+  {
+    id: "lasanha_frango",
+    name: "Lasanha Cremosa de Frango",
+    price: LASAGNA_PRICE,
+    weightInfo: LASAGNA_WEIGHT_INFO,
+    desc: "Frango desfiado, molho branco, milho, mussarela e parmesão.",
+    sauce: "Molho Branco",
+    ingredients: ["Frango desfiado", "Milho", "Mussarela", "Parmesão"],
+  },
+  {
+    id: "lasanha_calabresa",
+    name: "Lasanha Cremosa de Calabresa",
+    price: LASAGNA_PRICE,
+    weightInfo: LASAGNA_WEIGHT_INFO,
+    desc: "Calabresa, molho ao sugo, mussarela e orégano.",
+    sauce: "Ao Sugo",
+    ingredients: ["Calabresa", "Mussarela", "Orégano"],
+  },
+];
+
 export function sizeInfo(size: SizeId | null) {
   return SIZES.find((s) => s.id === size) ?? null;
 }

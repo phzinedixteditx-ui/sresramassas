@@ -378,7 +378,7 @@ export function getTodayDailyPasta(): DailyPasta | null {
 }
 
 // --- LASANHAS ---
-export const LASAGNA_PRICE = 34.99;
+export const LASAGNA_PRICE = 39.99;
 export const LASAGNA_WEIGHT_INFO = "800g (serve até 2 pessoas)";
 
 export type LasagnaItem = {
